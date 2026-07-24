@@ -22,6 +22,17 @@ class $ExercisesTable extends Exercises
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
+  static const VerificationMeta _exerciseIdMeta = const VerificationMeta(
+    'exerciseId',
+  );
+  @override
+  late final GeneratedColumn<String> exerciseId = GeneratedColumn<String>(
+    'exercise_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -30,6 +41,17 @@ class $ExercisesTable extends Exercises
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
+  @override
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _targetMuscleMeta = const VerificationMeta(
     'targetMuscle',
@@ -95,16 +117,42 @@ class $ExercisesTable extends Exercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _pageUrlMeta = const VerificationMeta(
+    'pageUrl',
+  );
+  @override
+  late final GeneratedColumn<String> pageUrl = GeneratedColumn<String>(
+    'page_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _imageAssetMeta = const VerificationMeta(
+    'imageAsset',
+  );
+  @override
+  late final GeneratedColumn<String> imageAsset = GeneratedColumn<String>(
+    'image_asset',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    exerciseId,
     name,
+    category,
     targetMuscle,
     secondaryMuscles,
     equipment,
     difficulty,
     instructions,
     tips,
+    pageUrl,
+    imageAsset,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -121,6 +169,12 @@ class $ExercisesTable extends Exercises
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
+    if (data.containsKey('exercise_id')) {
+      context.handle(
+        _exerciseIdMeta,
+        exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
+      );
+    }
     if (data.containsKey('name')) {
       context.handle(
         _nameMeta,
@@ -128,6 +182,12 @@ class $ExercisesTable extends Exercises
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
     }
     if (data.containsKey('target_muscle')) {
       context.handle(
@@ -182,6 +242,18 @@ class $ExercisesTable extends Exercises
         tips.isAcceptableOrUnknown(data['tips']!, _tipsMeta),
       );
     }
+    if (data.containsKey('page_url')) {
+      context.handle(
+        _pageUrlMeta,
+        pageUrl.isAcceptableOrUnknown(data['page_url']!, _pageUrlMeta),
+      );
+    }
+    if (data.containsKey('image_asset')) {
+      context.handle(
+        _imageAssetMeta,
+        imageAsset.isAcceptableOrUnknown(data['image_asset']!, _imageAssetMeta),
+      );
+    }
     return context;
   }
 
@@ -195,10 +267,18 @@ class $ExercisesTable extends Exercises
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
+      exerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_id'],
+      ),
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      ),
       targetMuscle: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}target_muscle'],
@@ -223,6 +303,14 @@ class $ExercisesTable extends Exercises
         DriftSqlType.string,
         data['${effectivePrefix}tips'],
       ),
+      pageUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_url'],
+      ),
+      imageAsset: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}image_asset'],
+      ),
     );
   }
 
@@ -234,28 +322,42 @@ class $ExercisesTable extends Exercises
 
 class Exercise extends DataClass implements Insertable<Exercise> {
   final int id;
+  final String? exerciseId;
   final String name;
+  final String? category;
   final String targetMuscle;
   final String? secondaryMuscles;
   final String equipment;
   final String difficulty;
   final String instructions;
   final String? tips;
+  final String? pageUrl;
+  final String? imageAsset;
   const Exercise({
     required this.id,
+    this.exerciseId,
     required this.name,
+    this.category,
     required this.targetMuscle,
     this.secondaryMuscles,
     required this.equipment,
     required this.difficulty,
     required this.instructions,
     this.tips,
+    this.pageUrl,
+    this.imageAsset,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    if (!nullToAbsent || exerciseId != null) {
+      map['exercise_id'] = Variable<String>(exerciseId);
+    }
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || category != null) {
+      map['category'] = Variable<String>(category);
+    }
     map['target_muscle'] = Variable<String>(targetMuscle);
     if (!nullToAbsent || secondaryMuscles != null) {
       map['secondary_muscles'] = Variable<String>(secondaryMuscles);
@@ -266,13 +368,25 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     if (!nullToAbsent || tips != null) {
       map['tips'] = Variable<String>(tips);
     }
+    if (!nullToAbsent || pageUrl != null) {
+      map['page_url'] = Variable<String>(pageUrl);
+    }
+    if (!nullToAbsent || imageAsset != null) {
+      map['image_asset'] = Variable<String>(imageAsset);
+    }
     return map;
   }
 
   ExercisesCompanion toCompanion(bool nullToAbsent) {
     return ExercisesCompanion(
       id: Value(id),
+      exerciseId: exerciseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(exerciseId),
       name: Value(name),
+      category: category == null && nullToAbsent
+          ? const Value.absent()
+          : Value(category),
       targetMuscle: Value(targetMuscle),
       secondaryMuscles: secondaryMuscles == null && nullToAbsent
           ? const Value.absent()
@@ -281,6 +395,12 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       difficulty: Value(difficulty),
       instructions: Value(instructions),
       tips: tips == null && nullToAbsent ? const Value.absent() : Value(tips),
+      pageUrl: pageUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pageUrl),
+      imageAsset: imageAsset == null && nullToAbsent
+          ? const Value.absent()
+          : Value(imageAsset),
     );
   }
 
@@ -291,13 +411,17 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Exercise(
       id: serializer.fromJson<int>(json['id']),
+      exerciseId: serializer.fromJson<String?>(json['exerciseId']),
       name: serializer.fromJson<String>(json['name']),
+      category: serializer.fromJson<String?>(json['category']),
       targetMuscle: serializer.fromJson<String>(json['targetMuscle']),
       secondaryMuscles: serializer.fromJson<String?>(json['secondaryMuscles']),
       equipment: serializer.fromJson<String>(json['equipment']),
       difficulty: serializer.fromJson<String>(json['difficulty']),
       instructions: serializer.fromJson<String>(json['instructions']),
       tips: serializer.fromJson<String?>(json['tips']),
+      pageUrl: serializer.fromJson<String?>(json['pageUrl']),
+      imageAsset: serializer.fromJson<String?>(json['imageAsset']),
     );
   }
   @override
@@ -305,28 +429,38 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'exerciseId': serializer.toJson<String?>(exerciseId),
       'name': serializer.toJson<String>(name),
+      'category': serializer.toJson<String?>(category),
       'targetMuscle': serializer.toJson<String>(targetMuscle),
       'secondaryMuscles': serializer.toJson<String?>(secondaryMuscles),
       'equipment': serializer.toJson<String>(equipment),
       'difficulty': serializer.toJson<String>(difficulty),
       'instructions': serializer.toJson<String>(instructions),
       'tips': serializer.toJson<String?>(tips),
+      'pageUrl': serializer.toJson<String?>(pageUrl),
+      'imageAsset': serializer.toJson<String?>(imageAsset),
     };
   }
 
   Exercise copyWith({
     int? id,
+    Value<String?> exerciseId = const Value.absent(),
     String? name,
+    Value<String?> category = const Value.absent(),
     String? targetMuscle,
     Value<String?> secondaryMuscles = const Value.absent(),
     String? equipment,
     String? difficulty,
     String? instructions,
     Value<String?> tips = const Value.absent(),
+    Value<String?> pageUrl = const Value.absent(),
+    Value<String?> imageAsset = const Value.absent(),
   }) => Exercise(
     id: id ?? this.id,
+    exerciseId: exerciseId.present ? exerciseId.value : this.exerciseId,
     name: name ?? this.name,
+    category: category.present ? category.value : this.category,
     targetMuscle: targetMuscle ?? this.targetMuscle,
     secondaryMuscles: secondaryMuscles.present
         ? secondaryMuscles.value
@@ -335,11 +469,17 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     difficulty: difficulty ?? this.difficulty,
     instructions: instructions ?? this.instructions,
     tips: tips.present ? tips.value : this.tips,
+    pageUrl: pageUrl.present ? pageUrl.value : this.pageUrl,
+    imageAsset: imageAsset.present ? imageAsset.value : this.imageAsset,
   );
   Exercise copyWithCompanion(ExercisesCompanion data) {
     return Exercise(
       id: data.id.present ? data.id.value : this.id,
+      exerciseId: data.exerciseId.present
+          ? data.exerciseId.value
+          : this.exerciseId,
       name: data.name.present ? data.name.value : this.name,
+      category: data.category.present ? data.category.value : this.category,
       targetMuscle: data.targetMuscle.present
           ? data.targetMuscle.value
           : this.targetMuscle,
@@ -354,6 +494,10 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ? data.instructions.value
           : this.instructions,
       tips: data.tips.present ? data.tips.value : this.tips,
+      pageUrl: data.pageUrl.present ? data.pageUrl.value : this.pageUrl,
+      imageAsset: data.imageAsset.present
+          ? data.imageAsset.value
+          : this.imageAsset,
     );
   }
 
@@ -361,13 +505,17 @@ class Exercise extends DataClass implements Insertable<Exercise> {
   String toString() {
     return (StringBuffer('Exercise(')
           ..write('id: $id, ')
+          ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
+          ..write('category: $category, ')
           ..write('targetMuscle: $targetMuscle, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
           ..write('equipment: $equipment, ')
           ..write('difficulty: $difficulty, ')
           ..write('instructions: $instructions, ')
-          ..write('tips: $tips')
+          ..write('tips: $tips, ')
+          ..write('pageUrl: $pageUrl, ')
+          ..write('imageAsset: $imageAsset')
           ..write(')'))
         .toString();
   }
@@ -375,56 +523,76 @@ class Exercise extends DataClass implements Insertable<Exercise> {
   @override
   int get hashCode => Object.hash(
     id,
+    exerciseId,
     name,
+    category,
     targetMuscle,
     secondaryMuscles,
     equipment,
     difficulty,
     instructions,
     tips,
+    pageUrl,
+    imageAsset,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Exercise &&
           other.id == this.id &&
+          other.exerciseId == this.exerciseId &&
           other.name == this.name &&
+          other.category == this.category &&
           other.targetMuscle == this.targetMuscle &&
           other.secondaryMuscles == this.secondaryMuscles &&
           other.equipment == this.equipment &&
           other.difficulty == this.difficulty &&
           other.instructions == this.instructions &&
-          other.tips == this.tips);
+          other.tips == this.tips &&
+          other.pageUrl == this.pageUrl &&
+          other.imageAsset == this.imageAsset);
 }
 
 class ExercisesCompanion extends UpdateCompanion<Exercise> {
   final Value<int> id;
+  final Value<String?> exerciseId;
   final Value<String> name;
+  final Value<String?> category;
   final Value<String> targetMuscle;
   final Value<String?> secondaryMuscles;
   final Value<String> equipment;
   final Value<String> difficulty;
   final Value<String> instructions;
   final Value<String?> tips;
+  final Value<String?> pageUrl;
+  final Value<String?> imageAsset;
   const ExercisesCompanion({
     this.id = const Value.absent(),
+    this.exerciseId = const Value.absent(),
     this.name = const Value.absent(),
+    this.category = const Value.absent(),
     this.targetMuscle = const Value.absent(),
     this.secondaryMuscles = const Value.absent(),
     this.equipment = const Value.absent(),
     this.difficulty = const Value.absent(),
     this.instructions = const Value.absent(),
     this.tips = const Value.absent(),
+    this.pageUrl = const Value.absent(),
+    this.imageAsset = const Value.absent(),
   });
   ExercisesCompanion.insert({
     this.id = const Value.absent(),
+    this.exerciseId = const Value.absent(),
     required String name,
+    this.category = const Value.absent(),
     required String targetMuscle,
     this.secondaryMuscles = const Value.absent(),
     required String equipment,
     required String difficulty,
     required String instructions,
     this.tips = const Value.absent(),
+    this.pageUrl = const Value.absent(),
+    this.imageAsset = const Value.absent(),
   }) : name = Value(name),
        targetMuscle = Value(targetMuscle),
        equipment = Value(equipment),
@@ -432,45 +600,61 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
        instructions = Value(instructions);
   static Insertable<Exercise> custom({
     Expression<int>? id,
+    Expression<String>? exerciseId,
     Expression<String>? name,
+    Expression<String>? category,
     Expression<String>? targetMuscle,
     Expression<String>? secondaryMuscles,
     Expression<String>? equipment,
     Expression<String>? difficulty,
     Expression<String>? instructions,
     Expression<String>? tips,
+    Expression<String>? pageUrl,
+    Expression<String>? imageAsset,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (exerciseId != null) 'exercise_id': exerciseId,
       if (name != null) 'name': name,
+      if (category != null) 'category': category,
       if (targetMuscle != null) 'target_muscle': targetMuscle,
       if (secondaryMuscles != null) 'secondary_muscles': secondaryMuscles,
       if (equipment != null) 'equipment': equipment,
       if (difficulty != null) 'difficulty': difficulty,
       if (instructions != null) 'instructions': instructions,
       if (tips != null) 'tips': tips,
+      if (pageUrl != null) 'page_url': pageUrl,
+      if (imageAsset != null) 'image_asset': imageAsset,
     });
   }
 
   ExercisesCompanion copyWith({
     Value<int>? id,
+    Value<String?>? exerciseId,
     Value<String>? name,
+    Value<String?>? category,
     Value<String>? targetMuscle,
     Value<String?>? secondaryMuscles,
     Value<String>? equipment,
     Value<String>? difficulty,
     Value<String>? instructions,
     Value<String?>? tips,
+    Value<String?>? pageUrl,
+    Value<String?>? imageAsset,
   }) {
     return ExercisesCompanion(
       id: id ?? this.id,
+      exerciseId: exerciseId ?? this.exerciseId,
       name: name ?? this.name,
+      category: category ?? this.category,
       targetMuscle: targetMuscle ?? this.targetMuscle,
       secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
       equipment: equipment ?? this.equipment,
       difficulty: difficulty ?? this.difficulty,
       instructions: instructions ?? this.instructions,
       tips: tips ?? this.tips,
+      pageUrl: pageUrl ?? this.pageUrl,
+      imageAsset: imageAsset ?? this.imageAsset,
     );
   }
 
@@ -480,8 +664,14 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
+    if (exerciseId.present) {
+      map['exercise_id'] = Variable<String>(exerciseId.value);
+    }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<String>(category.value);
     }
     if (targetMuscle.present) {
       map['target_muscle'] = Variable<String>(targetMuscle.value);
@@ -501,6 +691,12 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     if (tips.present) {
       map['tips'] = Variable<String>(tips.value);
     }
+    if (pageUrl.present) {
+      map['page_url'] = Variable<String>(pageUrl.value);
+    }
+    if (imageAsset.present) {
+      map['image_asset'] = Variable<String>(imageAsset.value);
+    }
     return map;
   }
 
@@ -508,13 +704,17 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
   String toString() {
     return (StringBuffer('ExercisesCompanion(')
           ..write('id: $id, ')
+          ..write('exerciseId: $exerciseId, ')
           ..write('name: $name, ')
+          ..write('category: $category, ')
           ..write('targetMuscle: $targetMuscle, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
           ..write('equipment: $equipment, ')
           ..write('difficulty: $difficulty, ')
           ..write('instructions: $instructions, ')
-          ..write('tips: $tips')
+          ..write('tips: $tips, ')
+          ..write('pageUrl: $pageUrl, ')
+          ..write('imageAsset: $imageAsset')
           ..write(')'))
         .toString();
   }
@@ -1310,24 +1510,32 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 typedef $$ExercisesTableCreateCompanionBuilder =
     ExercisesCompanion Function({
       Value<int> id,
+      Value<String?> exerciseId,
       required String name,
+      Value<String?> category,
       required String targetMuscle,
       Value<String?> secondaryMuscles,
       required String equipment,
       required String difficulty,
       required String instructions,
       Value<String?> tips,
+      Value<String?> pageUrl,
+      Value<String?> imageAsset,
     });
 typedef $$ExercisesTableUpdateCompanionBuilder =
     ExercisesCompanion Function({
       Value<int> id,
+      Value<String?> exerciseId,
       Value<String> name,
+      Value<String?> category,
       Value<String> targetMuscle,
       Value<String?> secondaryMuscles,
       Value<String> equipment,
       Value<String> difficulty,
       Value<String> instructions,
       Value<String?> tips,
+      Value<String?> pageUrl,
+      Value<String?> imageAsset,
     });
 
 final class $$ExercisesTableReferences
@@ -1367,8 +1575,18 @@ class $$ExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1399,6 +1617,16 @@ class $$ExercisesTableFilterComposer
 
   ColumnFilters<String> get tips => $composableBuilder(
     column: $table.tips,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pageUrl => $composableBuilder(
+    column: $table.pageUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get imageAsset => $composableBuilder(
+    column: $table.imageAsset,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1442,8 +1670,18 @@ class $$ExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get category => $composableBuilder(
+    column: $table.category,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1476,6 +1714,16 @@ class $$ExercisesTableOrderingComposer
     column: $table.tips,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get pageUrl => $composableBuilder(
+    column: $table.pageUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get imageAsset => $composableBuilder(
+    column: $table.imageAsset,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercisesTableAnnotationComposer
@@ -1490,8 +1738,16 @@ class $$ExercisesTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<String> get exerciseId => $composableBuilder(
+    column: $table.exerciseId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
 
   GeneratedColumn<String> get targetMuscle => $composableBuilder(
     column: $table.targetMuscle,
@@ -1518,6 +1774,14 @@ class $$ExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get tips =>
       $composableBuilder(column: $table.tips, builder: (column) => column);
+
+  GeneratedColumn<String> get pageUrl =>
+      $composableBuilder(column: $table.pageUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get imageAsset => $composableBuilder(
+    column: $table.imageAsset,
+    builder: (column) => column,
+  );
 
   Expression<T> workoutSetsRefs<T extends Object>(
     Expression<T> Function($$WorkoutSetsTableAnnotationComposer a) f,
@@ -1574,42 +1838,58 @@ class $$ExercisesTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String?> exerciseId = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> category = const Value.absent(),
                 Value<String> targetMuscle = const Value.absent(),
                 Value<String?> secondaryMuscles = const Value.absent(),
                 Value<String> equipment = const Value.absent(),
                 Value<String> difficulty = const Value.absent(),
                 Value<String> instructions = const Value.absent(),
                 Value<String?> tips = const Value.absent(),
+                Value<String?> pageUrl = const Value.absent(),
+                Value<String?> imageAsset = const Value.absent(),
               }) => ExercisesCompanion(
                 id: id,
+                exerciseId: exerciseId,
                 name: name,
+                category: category,
                 targetMuscle: targetMuscle,
                 secondaryMuscles: secondaryMuscles,
                 equipment: equipment,
                 difficulty: difficulty,
                 instructions: instructions,
                 tips: tips,
+                pageUrl: pageUrl,
+                imageAsset: imageAsset,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
+                Value<String?> exerciseId = const Value.absent(),
                 required String name,
+                Value<String?> category = const Value.absent(),
                 required String targetMuscle,
                 Value<String?> secondaryMuscles = const Value.absent(),
                 required String equipment,
                 required String difficulty,
                 required String instructions,
                 Value<String?> tips = const Value.absent(),
+                Value<String?> pageUrl = const Value.absent(),
+                Value<String?> imageAsset = const Value.absent(),
               }) => ExercisesCompanion.insert(
                 id: id,
+                exerciseId: exerciseId,
                 name: name,
+                category: category,
                 targetMuscle: targetMuscle,
                 secondaryMuscles: secondaryMuscles,
                 equipment: equipment,
                 difficulty: difficulty,
                 instructions: instructions,
                 tips: tips,
+                pageUrl: pageUrl,
+                imageAsset: imageAsset,
               ),
           withReferenceMapper: (p0) => p0
               .map(

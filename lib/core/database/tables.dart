@@ -2,13 +2,17 @@ import 'package:drift/drift.dart';
 
 class Exercises extends Table {
   IntColumn get id => integer().autoIncrement()();
+  TextColumn get exerciseId => text().nullable()(); // Added for external JSON id
   TextColumn get name => text()();
-  TextColumn get targetMuscle => text()();
+  TextColumn get category => text().nullable()(); // Added from JSON
+  TextColumn get targetMuscle => text()(); // Mapped from mainMuscles
   TextColumn get secondaryMuscles => text().nullable()(); // Comma separated
   TextColumn get equipment => text()();
   TextColumn get difficulty => text()(); // Beginner, Intermediate, Advanced
-  TextColumn get instructions => text()();
+  TextColumn get instructions => text()(); // Mapped from description
   TextColumn get tips => text().nullable()();
+  TextColumn get pageUrl => text().nullable()(); // Added from JSON
+  TextColumn get imageAsset => text().nullable()(); // Added from JSON
 }
 
 class Workouts extends Table {
