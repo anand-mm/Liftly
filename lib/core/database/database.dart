@@ -21,9 +21,19 @@ class AppDatabase extends _$AppDatabase {
 
   // Add a DAO or basic methods here if needed, or create separate DAOs.
   
-  // Seed the database if it's empty
+  // Seed the database if it's empty (and sanitize existing data)
   Future<void> seedInitialData() async {
-    final count = await customSelect('SELECT count(*) as c FROM exercises').getSingle();
+    try {
+      // Ensure any previously seeded dirty data is scrubbed
+      await customStatement("UPDATE exercises SET target_muscle = REPLACE(target_muscle, ', Contact US, Privacy Policy, Refund Policy, Simply Fitness', '')");
+      await customStatement("UPDATE exercises SET secondary_muscles = REPLACE(secondary_muscles, ', Contact US, Privacy Policy, Refund Policy, Simply Fitness', '')");
+      await customStatement("UPDATE exercises SET target_muscle = REPLACE(target_muscle, ', ,', ',')");
+      await customStatement("UPDATE exercises SET secondary_muscles = REPLACE(secondary_muscles, ', ,', ',')");
+    } catch (e) {
+      // Ignore if table doesn't exist yet
+    }
+
+    final count = await customSelect('SELECT count(*) as c FROM exercises WHERE exercise_id IS NOT NULL').getSingle();
     if (count.read<int>('c') == 0) {
       try {
         final String response = await rootBundle.loadString('assets/data/exercises.json');

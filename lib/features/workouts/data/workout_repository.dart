@@ -56,9 +56,9 @@ class WorkoutRepository {
     final workoutQuery = _db.select(_db.workouts)
       ..orderBy([(t) => drift.OrderingTerm.desc(t.date)]);
 
-    return workoutQuery.watch().switchMap((workouts) {
+    return workoutQuery.watch().asyncMap((workouts) async {
       if (workouts.isEmpty) {
-        return Stream.value([]);
+        return [];
       }
 
       final workoutIds = workouts.map((w) => w.id).toList();
@@ -70,19 +70,19 @@ class WorkoutRepository {
         ),
       ])..where(_db.workoutSets.workoutId.isIn(workoutIds));
 
-      return setsQuery.watch().map((rows) {
-        final setsByWorkout = <int, List<WorkoutSetWithExercise>>{};
-        for (final row in rows) {
-          final set = row.readTable(_db.workoutSets);
-          final exercise = row.readTable(_db.exercises);
-          final wse = WorkoutSetWithExercise(set, exercise);
-          setsByWorkout.putIfAbsent(set.workoutId, () => []).add(wse);
-        }
+      final rows = await setsQuery.get();
 
-        return workouts.map((workout) {
-          return WorkoutWithDetails(workout, setsByWorkout[workout.id] ?? []);
-        }).toList();
-      });
+      final setsByWorkout = <int, List<WorkoutSetWithExercise>>{};
+      for (final row in rows) {
+        final set = row.readTable(_db.workoutSets);
+        final exercise = row.readTable(_db.exercises);
+        final wse = WorkoutSetWithExercise(set, exercise);
+        setsByWorkout.putIfAbsent(set.workoutId, () => []).add(wse);
+      }
+
+      return workouts.map((workout) {
+        return WorkoutWithDetails(workout, setsByWorkout[workout.id] ?? []);
+      }).toList();
     });
   }
 

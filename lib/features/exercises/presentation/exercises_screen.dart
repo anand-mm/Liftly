@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
@@ -5,6 +6,7 @@ import '../data/exercise_repository.dart';
 import 'exercise_details_screen.dart';
 import 'add_exercise_screen.dart';
 import '../../../core/database/database.dart';
+import '../../workouts/presentation/active_workout_provider.dart';
 
 class ExercisesScreen extends ConsumerWidget {
   const ExercisesScreen({super.key});
@@ -16,10 +18,15 @@ class ExercisesScreen extends ConsumerWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(
-            title: const Text('Muscle Groups', style: TextStyle(fontWeight: FontWeight.bold)),
+          SliverAppBar(
+            title: const Text(
+              'Muscle Groups',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+            ),
+            centerTitle: false,
             floating: true,
-            pinned: true,
+            pinned: false,
+            elevation: 0,
             actions: [
               IconButton(
                 icon: const Icon(Icons.add),
@@ -42,24 +49,17 @@ class ExercisesScreen extends ConsumerWidget {
                 musclesSet.add(category);
               }
               final muscles = musclesSet.toList();
+              muscles.sort();
 
               return SliverPadding(
-                padding: const EdgeInsets.all(16.0),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 1.0,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final muscle = muscles[index];
-                      final count = exercises.where((e) => ((e.category != null && e.category!.isNotEmpty) ? e.category : e.targetMuscle) == muscle).length;
-                      return _MuscleCard(muscle: muscle, exerciseCount: count);
-                    },
-                    childCount: muscles.length,
-                  ),
+                padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0, bottom: 120.0),
+                sliver: SliverList.builder(
+                  itemCount: muscles.length,
+                  itemBuilder: (context, index) {
+                    final muscle = muscles[index];
+                    final count = exercises.where((e) => ((e.category != null && e.category!.isNotEmpty) ? e.category : e.targetMuscle) == muscle).length;
+                    return _MuscleCard(muscle: muscle, exerciseCount: count);
+                  },
                 ),
               );
             },
@@ -87,6 +87,7 @@ class MuscleExercisesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text('$muscle Exercises'),
+        leading: IconButton(icon: const Icon(Icons.arrow_back_ios),onPressed: ()=> Navigator.pop(context),),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
@@ -156,6 +157,18 @@ class _MuscleCard extends StatelessWidget {
 
   const _MuscleCard({required this.muscle, required this.exerciseCount});
 
+  IconData _getMuscleIcon(String muscle) {
+    final m = muscle.toLowerCase();
+    if (m.contains('chest')) return Icons.monitor_weight_outlined;
+    if (m.contains('back')) return Icons.accessibility_new_outlined;
+    if (m.contains('leg') || m.contains('quad') || m.contains('ham')) return Icons.directions_run_outlined;
+    if (m.contains('shoulder') || m.contains('delt')) return Icons.accessibility_outlined;
+    if (m.contains('arm') || m.contains('bicep') || m.contains('tricep')) return Icons.fitness_center;
+    if (m.contains('core') || m.contains('abs')) return Icons.sports_gymnastics;
+    if (m.contains('cardio')) return Icons.favorite_border;
+    return Icons.fitness_center;
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -168,63 +181,51 @@ class _MuscleCard extends StatelessWidget {
         );
       },
       child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
+        child: Row(
           children: [
             Container(
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Theme.of(context).colorScheme.primary,
-                    Theme.of(context).colorScheme.tertiary,
-                  ],
-                ),
+                color: Theme.of(context).colorScheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _getMuscleIcon(muscle),
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+                size: 28,
               ),
             ),
-            Center(
+            const SizedBox(width: 16),
+            Expanded(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     muscle,
                     style: const TextStyle(
-                      color: Colors.white,
                       fontWeight: FontWeight.bold,
-                      fontSize: 22,
+                      fontSize: 18,
                     ),
-                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$exerciseCount Exercises',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                      ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$exerciseCount Exercises',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: 14,
                     ),
                   ),
                 ],
               ),
             ),
+            Icon(Icons.chevron_right, color: Colors.grey[400]),
           ],
         ),
       ),
@@ -232,13 +233,13 @@ class _MuscleCard extends StatelessWidget {
   }
 }
 
-class _ExerciseCard extends StatelessWidget {
+class _ExerciseCard extends ConsumerWidget {
   final Exercise exercise;
 
   const _ExerciseCard({required this.exercise});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -268,24 +269,32 @@ class _ExerciseCard extends StatelessWidget {
             children: [
               // Background Image
               if (exercise.imageAsset != null && exercise.imageAsset!.isNotEmpty)
-                Image.asset(
-                  exercise.imageAsset!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => 
-                    const Center(child: Icon(Icons.fitness_center, size: 40, color: Colors.grey)),
-                )
+                exercise.imageAsset!.startsWith('assets/') 
+                  ? Image.asset(
+                      exercise.imageAsset!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => 
+                        const Center(child: Icon(Icons.fitness_center, size: 40, color: Colors.grey)),
+                    )
+                  : Image.file(
+                      File(exercise.imageAsset!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => 
+                        const Center(child: Icon(Icons.broken_image, size: 40, color: Colors.grey)),
+                    )
               else
                 const Center(child: Icon(Icons.fitness_center, size: 40, color: Colors.grey)),
                 
-              // Gradient Overlay
+              // Gradient Overlay (Darker for readability)
               Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
+                    stops: const [0.4, 1.0],
                     colors: [
                       Colors.transparent,
-                      Colors.black.withValues(alpha: 0.8),
+                      Colors.black.withValues(alpha: 0.9),
                     ],
                   ),
                 ),
@@ -306,21 +315,95 @@ class _ExerciseCard extends StatelessWidget {
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
+                        height: 1.2,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      exercise.targetMuscle,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 6),
+                    // Simplified Subtitle: Equipment & Difficulty tags
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        if (exercise.equipment.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              exercise.equipment,
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        if (exercise.difficulty.isNotEmpty && exercise.difficulty.toLowerCase() != 'unknown')
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              exercise.difficulty,
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
+                ),
+              ),
+              
+              // Quick Add Action
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      final notifier = ref.read(activeWorkoutProvider.notifier);
+                      final state = ref.read(activeWorkoutProvider);
+                      
+                      if (!state.isActive) {
+                        notifier.startWorkout([exercise]);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Started new workout with ${exercise.name}'),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                          ),
+                        );
+                      } else {
+                        notifier.addExercise(exercise);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Added ${exercise.name} to active workout'),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                          ),
+                        );
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.2),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(Icons.add, color: Colors.white, size: 20),
+                    ),
+                  ),
                 ),
               ),
             ],

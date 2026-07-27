@@ -25,7 +25,7 @@ class WorkoutMuscleSelectionScreen extends ConsumerWidget {
       ),
       body: exercisesAsyncValue.when(
         data: (exercises) {
-          final musclesSet = {'Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'};
+          final musclesSet = {'Chest', 'Back', 'Legs', 'Shoulders'};
           for (var exercise in exercises) {
             final category = (exercise.category != null && exercise.category!.isNotEmpty) 
                 ? exercise.category! 
@@ -179,6 +179,7 @@ class _WorkoutExerciseSelectionScreenState extends ConsumerState<WorkoutExercise
     return Scaffold(
       appBar: AppBar(
         title: Text('${widget.muscle} Exercises'),
+        leading: IconButton(icon: Icon(Icons.arrow_back_ios),onPressed: () => Navigator.pop(context),),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),

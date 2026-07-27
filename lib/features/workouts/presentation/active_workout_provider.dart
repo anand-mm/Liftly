@@ -60,12 +60,23 @@ class ActiveWorkoutState {
   final DateTime? startTime;
   final List<ActiveExerciseData> exercises;
   final String notes;
+  final DateTime? restTimerEndTime;
+  final int restDurationSeconds;
+
+  final bool isPaused;
+  final Duration pausedDuration;
+  final DateTime? pauseStartTime;
 
   ActiveWorkoutState({
     this.isActive = false,
     this.startTime,
     this.exercises = const [],
     this.notes = '',
+    this.restTimerEndTime,
+    this.restDurationSeconds = 90,
+    this.isPaused = false,
+    this.pausedDuration = Duration.zero,
+    this.pauseStartTime,
   });
 
   ActiveWorkoutState copyWith({
@@ -73,12 +84,24 @@ class ActiveWorkoutState {
     DateTime? startTime,
     List<ActiveExerciseData>? exercises,
     String? notes,
+    DateTime? restTimerEndTime,
+    bool clearRestTimer = false,
+    int? restDurationSeconds,
+    bool? isPaused,
+    Duration? pausedDuration,
+    bool clearPauseStartTime = false,
+    DateTime? pauseStartTime,
   }) {
     return ActiveWorkoutState(
       isActive: isActive ?? this.isActive,
       startTime: startTime ?? this.startTime,
       exercises: exercises ?? this.exercises,
       notes: notes ?? this.notes,
+      restTimerEndTime: clearRestTimer ? null : (restTimerEndTime ?? this.restTimerEndTime),
+      restDurationSeconds: restDurationSeconds ?? this.restDurationSeconds,
+      isPaused: isPaused ?? this.isPaused,
+      pausedDuration: pausedDuration ?? this.pausedDuration,
+      pauseStartTime: clearPauseStartTime ? null : (pauseStartTime ?? this.pauseStartTime),
     );
   }
 }
@@ -98,6 +121,26 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     for (var ex in initialExercises) {
       addExercise(ex);
     }
+  }
+
+  void pauseWorkout() {
+    if (!state.isActive || state.isPaused) return;
+    state = state.copyWith(
+      isPaused: true,
+      pauseStartTime: DateTime.now(),
+      // Also clear rest timer if active
+      clearRestTimer: true,
+    );
+  }
+
+  void resumeWorkout() {
+    if (!state.isActive || !state.isPaused || state.pauseStartTime == null) return;
+    final pauseTime = DateTime.now().difference(state.pauseStartTime!);
+    state = state.copyWith(
+      isPaused: false,
+      pausedDuration: state.pausedDuration + pauseTime,
+      clearPauseStartTime: true,
+    );
   }
 
   void addExercise(Exercise ex) {
@@ -137,7 +180,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
       final match = recentSets.where((s) => s.setNumber == setNum).firstOrNull;
       if (match != null) {
         newSets[i] = newSets[i].copyWith(
-          previous: '${match.weight}kg × ${match.reps}',
+          previous: '${match.weight.toStringAsFixed(match.weight.truncateToDouble() == match.weight ? 0 : 1)}kg × ${match.reps}',
           weight: (newSets[i].weight == 0 && newSets[i].reps == 0) ? match.weight : newSets[i].weight,
           reps: (newSets[i].weight == 0 && newSets[i].reps == 0) ? match.reps : newSets[i].reps,
         );
@@ -159,10 +202,24 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     final exData = newExercises[exerciseIndex];
     final newSets = List<ActiveSetData>.from(exData.sets);
     
-    newSets.add(ActiveSetData(setNumber: newSets.length + 1));
+    // Auto-fill from previous set in the same workout if available
+    double lastWeight = 0;
+    int lastReps = 0;
+    if (newSets.isNotEmpty) {
+      lastWeight = newSets.last.weight;
+      lastReps = newSets.last.reps;
+    }
+    
+    newSets.add(ActiveSetData(
+      setNumber: newSets.length + 1,
+      weight: lastWeight,
+      reps: lastReps,
+    ));
     newExercises[exerciseIndex] = exData.copyWith(sets: newSets);
     
     state = state.copyWith(exercises: newExercises);
+    // Also try to fetch previous history for this new set
+    _fetchPreviousData(exerciseIndex, exData.exercise.id);
   }
 
   void updateSet(int exerciseIndex, int setIndex, {double? weight, int? reps, bool? isCompleted}) {
@@ -170,6 +227,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     final exData = newExercises[exerciseIndex];
     final newSets = List<ActiveSetData>.from(exData.sets);
     
+    final wasCompleted = newSets[setIndex].isCompleted;
     newSets[setIndex] = newSets[setIndex].copyWith(
       weight: weight,
       reps: reps,
@@ -177,11 +235,24 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     );
     
     newExercises[exerciseIndex] = exData.copyWith(sets: newSets);
-    state = state.copyWith(exercises: newExercises);
+    
+    // Check if we just completed a set to start rest timer
+    if (isCompleted == true && !wasCompleted) {
+      state = state.copyWith(
+        exercises: newExercises,
+        restTimerEndTime: DateTime.now().add(Duration(seconds: state.restDurationSeconds)),
+      );
+    } else {
+      state = state.copyWith(exercises: newExercises);
+    }
   }
   
   void updateNotes(String notes) {
     state = state.copyWith(notes: notes);
+  }
+
+  void clearRestTimer() {
+    state = state.copyWith(clearRestTimer: true);
   }
 
   Future<bool> finishWorkout() async {
@@ -189,7 +260,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
 
     for (var exData in state.exercises) {
       for (var set in exData.sets) {
-        if (set.isCompleted && set.weight > 0 && set.reps > 0) {
+        if (set.isCompleted && (set.weight > 0 || set.reps > 0)) {
           completedSetsToSave.add(
             WorkoutSet(
               id: 0,
@@ -206,7 +277,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     }
 
     if (completedSetsToSave.isEmpty) {
-      // Nothing completed to save, just cancel
       cancelWorkout();
       return true;
     }
@@ -220,12 +290,14 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState> {
     )).toList();
 
     final notes = state.notes.isNotEmpty ? state.notes : 'Quick Workout';
-    // optionally use state.startTime for duration
 
     await repo.saveWorkout(
       WorkoutsCompanion(
         date: drift.Value(DateTime.now()),
         notes: drift.Value(notes),
+        durationSeconds: drift.Value(
+          DateTime.now().difference(state.startTime ?? DateTime.now()).inSeconds - state.pausedDuration.inSeconds
+        ),
       ),
       setsCompanion,
     );

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database.dart';
 import 'active_workout_provider.dart';
@@ -68,14 +70,24 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          TextButton(
-            onPressed: _finishWorkout,
-            child: const Text('Finish', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0, top: 8.0, bottom: 8.0),
+            child: ElevatedButton(
+              onPressed: _finishWorkout,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Finish', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
           ),
         ],
       ),
       body: Column(
         children: [
+          const _RestTimerBanner(),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(16.0),
@@ -137,94 +149,72 @@ class _ActiveExerciseCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isBodyweight = (data.exercise.equipment ?? '').toLowerCase().contains('bodyweight');
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 16.0),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (data.exercise.imageAsset != null && data.exercise.imageAsset!.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      data.exercise.imageAsset!,
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        width: 100,
-                        height: 100,
-                        color: Colors.grey[300],
-                        child: const Icon(Icons.fitness_center, color: Colors.grey, size: 40),
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(Icons.fitness_center, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 40),
-                  ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    data.exercise.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.blue),
-                  ),
+      margin: const EdgeInsets.only(bottom: 24.0),
+      elevation: 0,
+      color: Colors.transparent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  data.exercise.name,
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24, letterSpacing: -0.5),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (val) {
-                    if (val == 'remove') {
-                      ref.read(activeWorkoutProvider.notifier).removeExercise(exerciseIndex);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'remove',
-                      child: Text('Remove Exercise', style: TextStyle(color: Colors.red)),
-                    ),
-                  ],
-                ),
-              ],
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: Colors.grey),
+                onSelected: (val) {
+                  if (val == 'remove') {
+                    ref.read(activeWorkoutProvider.notifier).removeExercise(exerciseIndex);
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'remove',
+                    child: Text('Remove Exercise', style: TextStyle(color: Colors.red)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Header Row
+          Row(
+            children: [
+              const SizedBox(width: 40, child: Text('Set', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12))),
+              const Expanded(flex: 2, child: Text('Previous', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12))),
+              Expanded(child: Text(isBodyweight ? '+ kg' : 'kg', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12), textAlign: TextAlign.center)),
+              const Expanded(child: Text('Reps', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12), textAlign: TextAlign.center)),
+              const SizedBox(width: 48, child: Icon(Icons.check, size: 16, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Sets
+          ...data.sets.asMap().entries.map((entry) => _ActiveSetRow(
+            exerciseIndex: exerciseIndex,
+            setIndex: entry.key,
+            set: entry.value,
+            isBodyweight: isBodyweight,
+          )),
+          const SizedBox(height: 8),
+          // Add Set Button
+          TextButton.icon(
+            onPressed: () {
+              ref.read(activeWorkoutProvider.notifier).addSet(exerciseIndex);
+            },
+            icon: const Icon(Icons.add),
+            label: const Text('Add Set'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(height: 12),
-            // Header Row
-            Row(
-              children: [
-                const SizedBox(width: 40, child: Text('Set', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))),
-                const Expanded(flex: 2, child: Text('Previous', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))),
-                const Expanded(child: Text('kg', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey), textAlign: TextAlign.center)),
-                const Expanded(child: Text('Reps', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey), textAlign: TextAlign.center)),
-                const SizedBox(width: 40, child: Icon(Icons.check, size: 16, color: Colors.grey)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Sets
-            ...data.sets.asMap().entries.map((entry) => _ActiveSetRow(
-              exerciseIndex: exerciseIndex,
-              setIndex: entry.key,
-              set: entry.value,
-            )),
-            const SizedBox(height: 8),
-            // Add Set Button
-            TextButton.icon(
-              onPressed: () {
-                ref.read(activeWorkoutProvider.notifier).addSet(exerciseIndex);
-              },
-              icon: const Icon(Icons.add),
-              label: const Text('Add Set'),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -234,11 +224,13 @@ class _ActiveSetRow extends ConsumerStatefulWidget {
   final int exerciseIndex;
   final int setIndex;
   final ActiveSetData set;
+  final bool isBodyweight;
 
   const _ActiveSetRow({
     required this.exerciseIndex,
     required this.setIndex,
     required this.set,
+    required this.isBodyweight,
   });
 
   @override
@@ -252,8 +244,12 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
   @override
   void initState() {
     super.initState();
-    _weightController = TextEditingController(text: widget.set.weight > 0 ? widget.set.weight.toString() : '');
-    _repsController = TextEditingController(text: widget.set.reps > 0 ? widget.set.reps.toString() : '');
+    _weightController = TextEditingController(
+      text: (widget.set.weight > 0) ? widget.set.weight.toStringAsFixed(widget.set.weight.truncateToDouble() == widget.set.weight ? 0 : 1) : '',
+    );
+    _repsController = TextEditingController(
+      text: widget.set.reps > 0 ? widget.set.reps.toString() : '',
+    );
   }
   
   @override
@@ -261,7 +257,7 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.set != widget.set) {
       if (widget.set.weight > 0 && _weightController.text.isEmpty) {
-        _weightController.text = widget.set.weight.toString();
+        _weightController.text = widget.set.weight.toStringAsFixed(widget.set.weight.truncateToDouble() == widget.set.weight ? 0 : 1);
       }
       if (widget.set.reps > 0 && _repsController.text.isEmpty) {
         _repsController.text = widget.set.reps.toString();
@@ -279,7 +275,13 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
   @override
   Widget build(BuildContext context) {
     final isDone = widget.set.isCompleted;
-    final rowColor = isDone ? Colors.green.withValues(alpha: 0.2) : Colors.transparent;
+    final rowColor = isDone ? Colors.green.withValues(alpha: 0.1) : Colors.transparent;
+    final textColor = isDone ? Colors.grey : Colors.black87;
+    final textStyle = TextStyle(
+      color: textColor, 
+      decoration: isDone ? TextDecoration.lineThrough : null,
+      decorationColor: Colors.grey,
+    );
 
     return Container(
       color: rowColor,
@@ -316,12 +318,13 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
           ),
           Expanded(
             child: Container(
-              height: 36,
+              height: 48, // Bigger tap target
               margin: const EdgeInsets.symmetric(horizontal: 4),
               child: TextField(
                 controller: _weightController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 textAlign: TextAlign.center,
+                style: textStyle.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                 decoration: InputDecoration(
                   contentPadding: EdgeInsets.zero,
                   border: OutlineInputBorder(
@@ -329,7 +332,7 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
                     borderSide: BorderSide.none,
                   ),
                   filled: true,
-                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.1),
+                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.15),
                 ),
                 onChanged: (val) {
                   final w = double.tryParse(val) ?? 0.0;
@@ -345,12 +348,13 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
           ),
           Expanded(
             child: Container(
-              height: 36,
+              height: 48, // Bigger tap target
               margin: const EdgeInsets.symmetric(horizontal: 4),
               child: TextField(
                 controller: _repsController,
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
+                style: textStyle.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                 decoration: InputDecoration(
                   contentPadding: EdgeInsets.zero,
                   border: OutlineInputBorder(
@@ -358,7 +362,7 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
                     borderSide: BorderSide.none,
                   ),
                   filled: true,
-                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.1),
+                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.15),
                 ),
                 onChanged: (val) {
                   final r = int.tryParse(val) ?? 0;
@@ -373,23 +377,103 @@ class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
             ),
           ),
           SizedBox(
-            width: 40,
-            child: IconButton(
-              icon: Icon(
-                Icons.check,
-                color: isDone ? Colors.green : Colors.grey.withValues(alpha: 0.4),
-              ),
-              onPressed: () {
+            width: 48,
+            child: InkWell(
+              onTap: () {
                 ref.read(activeWorkoutProvider.notifier).updateSet(
                   widget.exerciseIndex,
                   widget.setIndex,
                   isCompleted: !isDone,
                 );
               },
+              child: Container(
+                height: 48,
+                margin: const EdgeInsets.only(left: 4),
+                decoration: BoxDecoration(
+                  color: isDone ? Colors.green : Colors.grey.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.check,
+                  color: isDone ? Colors.white : Colors.grey[700],
+                  size: 28,
+                ),
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RestTimerBanner extends ConsumerStatefulWidget {
+  const _RestTimerBanner();
+
+  @override
+  ConsumerState<_RestTimerBanner> createState() => _RestTimerBannerState();
+}
+
+class _RestTimerBannerState extends ConsumerState<_RestTimerBanner> {
+  late Stream<DateTime> _ticker;
+  bool _hasVibrated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Stream.periodic(const Duration(seconds: 1), (_) => DateTime.now());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final endTime = ref.watch(activeWorkoutProvider.select((state) => state.restTimerEndTime));
+    if (endTime == null) return const SizedBox.shrink();
+
+    return StreamBuilder<DateTime>(
+      stream: _ticker,
+      builder: (context, snapshot) {
+        final now = DateTime.now();
+        if (now.isAfter(endTime)) {
+          if (!_hasVibrated) {
+            _hasVibrated = true;
+            HapticFeedback.vibrate();
+          }
+          return const SizedBox.shrink();
+        } else {
+          _hasVibrated = false;
+        }
+
+        final diff = endTime.difference(now);
+        final minutes = diff.inMinutes.toString().padLeft(2, '0');
+        final seconds = (diff.inSeconds % 60).toString().padLeft(2, '0');
+
+        return Container(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.timer, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                  const SizedBox(width: 8),
+                  Text('Resting', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimaryContainer)),
+                ],
+              ),
+              Text(
+                '$minutes:$seconds',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Theme.of(context).colorScheme.onPrimaryContainer),
+              ),
+              IconButton(
+                icon: Icon(Icons.close, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                onPressed: () {
+                  ref.read(activeWorkoutProvider.notifier).clearRestTimer();
+                },
+              )
+            ],
+          ),
+        );
+      },
     );
   }
 }
