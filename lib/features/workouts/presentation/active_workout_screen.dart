@@ -1,253 +1,389 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' as drift;
 import '../../../core/database/database.dart';
-import '../data/workout_repository.dart';
-import '../../exercises/data/exercise_repository.dart';
+import 'active_workout_provider.dart';
+import 'workout_selection_flow.dart';
 
 class ActiveWorkoutScreen extends ConsumerStatefulWidget {
-  final String? initialMuscleGroup;
-
-  const ActiveWorkoutScreen({super.key, this.initialMuscleGroup});
+  const ActiveWorkoutScreen({super.key});
 
   @override
   ConsumerState<ActiveWorkoutScreen> createState() => _ActiveWorkoutScreenState();
 }
 
 class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
-  final List<WorkoutSet> _currentSets = [];
-  Exercise? _selectedExercise;
-  List<WorkoutSet> _recentSets = [];
-  List<Exercise> _alternativeExercises = [];
-  bool _isLoadingRecentSets = false;
+  late TextEditingController _notesController;
 
-  final _weightController = TextEditingController();
-  final _repsController = TextEditingController();
-
-  Future<void> _onExerciseSelected(Exercise? val) async {
-    setState(() {
-      _selectedExercise = val;
-      _recentSets = [];
-      if (val != null) {
-        _isLoadingRecentSets = true;
-      }
-    });
-
-    if (val != null) {
-      final repo = ref.read(workoutRepositoryProvider);
-      final recent = await repo.getRecentSetsForExercise(val.id);
-      
-      // Get alternatives with same target muscle
-      final allExercises = await ref.read(exerciseRepositoryProvider).getExercisesByMuscleGroup(val.targetMuscle);
-      final alternatives = allExercises.where((e) => e.id != val.id).toList();
-
-      if (mounted && _selectedExercise?.id == val.id) {
-        setState(() {
-          _recentSets = recent;
-          _alternativeExercises = alternatives;
-          _isLoadingRecentSets = false;
-        });
-      }
-    }
+  @override
+  void initState() {
+    super.initState();
+    final initialNotes = ref.read(activeWorkoutProvider).notes;
+    _notesController = TextEditingController(text: initialNotes);
   }
 
-  void _addSet() {
-    if (_selectedExercise == null) return;
-    
-    final weight = double.tryParse(_weightController.text) ?? 0.0;
-    final reps = int.tryParse(_repsController.text) ?? 0;
-    
-    if (weight > 0 && reps > 0) {
-      setState(() {
-        _currentSets.add(WorkoutSet(
-          id: 0,
-          workoutId: 0,
-          exerciseId: _selectedExercise!.id,
-          setNumber: _currentSets.length + 1,
-          weight: weight,
-          reps: reps,
-          restTimeSeconds: null,
-        ));
-      });
-      _weightController.clear();
-      _repsController.clear();
+  @override
+  void dispose() {
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onAddExerciseTapped() async {
+    final selected = await Navigator.push<List<Exercise>>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const WorkoutMuscleSelectionScreen(isPicker: true),
+      ),
+    );
+
+    if (selected != null && selected.isNotEmpty) {
+      final notifier = ref.read(activeWorkoutProvider.notifier);
+      for (var ex in selected) {
+        notifier.addExercise(ex);
+      }
     }
   }
 
   Future<void> _finishWorkout() async {
-    if (_currentSets.isEmpty) {
-      Navigator.pop(context);
-      return;
-    }
-
-    final repo = ref.read(workoutRepositoryProvider);
-    final setsCompanion = _currentSets.map((s) => WorkoutSetsCompanion(
-      exerciseId: drift.Value(s.exerciseId),
-      setNumber: drift.Value(s.setNumber),
-      weight: drift.Value(s.weight),
-      reps: drift.Value(s.reps),
-    )).toList();
-
-    await repo.saveWorkout(
-      WorkoutsCompanion(
-        date: drift.Value(DateTime.now()),
-        notes: const drift.Value('Quick Workout'),
-      ),
-      setsCompanion,
-    );
-
-    if (mounted) {
+    // Update notes before finishing
+    ref.read(activeWorkoutProvider.notifier).updateNotes(_notesController.text);
+    
+    final success = await ref.read(activeWorkoutProvider.notifier).finishWorkout();
+    if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Workout saved successfully!')),
       );
-      Navigator.pop(context);
+      Navigator.popUntil(context, (route) => route.isFirst);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final exercisesAsync = ref.watch(exercisesProvider);
+    final workoutState = ref.watch(activeWorkoutProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Active Workout'),
+        leading: IconButton(
+          icon: const Icon(Icons.keyboard_arrow_down),
+          onPressed: () => Navigator.pop(context),
+        ),
         actions: [
           TextButton(
             onPressed: _finishWorkout,
-            child: const Text('Finish', style: TextStyle(color: Colors.white)),
+            child: const Text('Finish', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: exercisesAsync.when(
-              data: (exercises) {
-                final filteredExercises = widget.initialMuscleGroup != null
-                    ? exercises.where((e) => e.targetMuscle.contains(widget.initialMuscleGroup!)).toList()
-                    : exercises;
-
-                return DropdownButton<Exercise>(
-                  hint: Text(widget.initialMuscleGroup != null ? 'Select ${widget.initialMuscleGroup} Exercise' : 'Select Exercise'),
-                  value: _selectedExercise,
-                  isExpanded: true,
-                  items: filteredExercises.map((e) => DropdownMenuItem(
-                    value: e,
-                    child: Text(e.name),
-                  )).toList(),
-                  onChanged: _onExerciseSelected,
-                );
-              },
-              loading: () => const CircularProgressIndicator(),
-              error: (e, s) => Text('Error: $e'),
-            ),
-          ),
-          if (_selectedExercise != null) ...[
-            if (_isLoadingRecentSets)
-              const Padding(
-                padding: EdgeInsets.all(8.0),
-                child: CircularProgressIndicator(),
-              )
-            else if (_recentSets.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Last time you did this:',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue),
-                      ),
-                      const SizedBox(height: 4),
-                      ..._recentSets.map((s) => Text('Set ${s.setNumber}: ${s.weight} kg × ${s.reps} reps')),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Suggestion: Try adding 2.5kg or 1-2 more reps!',
-                        style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (_recentSets.length >= 3 && _alternativeExercises.isNotEmpty) // Simulate logic: if done enough times, suggest rotation
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.lightbulb, color: Colors.orange, size: 20),
-                          SizedBox(width: 8),
-                          Text(
-                            'Smart Rotation',
-                            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'You have been doing this exercise frequently. Consider switching to one of these to avoid plateaus:',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      const SizedBox(height: 4),
-                      ..._alternativeExercises.take(2).map((e) => Text('• ${e.name}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                    ],
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _weightController,
-                      decoration: const InputDecoration(labelText: 'Weight (kg)'),
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: TextField(
-                      controller: _repsController,
-                      decoration: const InputDecoration(labelText: 'Reps'),
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle, color: Colors.blue, size: 36),
-                    onPressed: _addSet,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const Divider(),
           Expanded(
             child: ListView.builder(
-              itemCount: _currentSets.length,
+              padding: const EdgeInsets.all(16.0),
+              itemCount: workoutState.exercises.length + 2, // +1 for notes, +1 for Add Exercise
               itemBuilder: (context, index) {
-                final set = _currentSets[index];
-                return ListTile(
-                  leading: CircleAvatar(child: Text('${set.setNumber}')),
-                  title: Text('Exercise ID: ${set.exerciseId}'), // We will improve this later to show name
-                  subtitle: Text('${set.weight} kg × ${set.reps} reps'),
+                if (index == workoutState.exercises.length) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16.0),
+                    child: TextField(
+                      controller: _notesController,
+                      decoration: const InputDecoration(
+                        labelText: 'Workout Notes',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.notes),
+                      ),
+                      maxLines: 2,
+                      onChanged: (val) {
+                        ref.read(activeWorkoutProvider.notifier).updateNotes(val);
+                      },
+                    ),
+                  );
+                }
+                
+                if (index == workoutState.exercises.length + 1) {
+                  return ElevatedButton.icon(
+                    onPressed: _onAddExerciseTapped,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Exercise'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                      foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
+                  );
+                }
+
+                final exData = workoutState.exercises[index];
+                return _ActiveExerciseCard(
+                  exerciseIndex: index,
+                  data: exData,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveExerciseCard extends ConsumerWidget {
+  final int exerciseIndex;
+  final ActiveExerciseData data;
+
+  const _ActiveExerciseCard({
+    required this.exerciseIndex,
+    required this.data,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16.0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (data.exercise.imageAsset != null && data.exercise.imageAsset!.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      data.exercise.imageAsset!,
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        width: 100,
+                        height: 100,
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.fitness_center, color: Colors.grey, size: 40),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(Icons.fitness_center, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 40),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    data.exercise.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.blue),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (val) {
+                    if (val == 'remove') {
+                      ref.read(activeWorkoutProvider.notifier).removeExercise(exerciseIndex);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Remove Exercise', style: TextStyle(color: Colors.red)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            // Header Row
+            Row(
+              children: [
+                const SizedBox(width: 40, child: Text('Set', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))),
+                const Expanded(flex: 2, child: Text('Previous', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey))),
+                const Expanded(child: Text('kg', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey), textAlign: TextAlign.center)),
+                const Expanded(child: Text('Reps', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey), textAlign: TextAlign.center)),
+                const SizedBox(width: 40, child: Icon(Icons.check, size: 16, color: Colors.grey)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Sets
+            ...data.sets.asMap().entries.map((entry) => _ActiveSetRow(
+              exerciseIndex: exerciseIndex,
+              setIndex: entry.key,
+              set: entry.value,
+            )),
+            const SizedBox(height: 8),
+            // Add Set Button
+            TextButton.icon(
+              onPressed: () {
+                ref.read(activeWorkoutProvider.notifier).addSet(exerciseIndex);
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Set'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveSetRow extends ConsumerStatefulWidget {
+  final int exerciseIndex;
+  final int setIndex;
+  final ActiveSetData set;
+
+  const _ActiveSetRow({
+    required this.exerciseIndex,
+    required this.setIndex,
+    required this.set,
+  });
+
+  @override
+  ConsumerState<_ActiveSetRow> createState() => _ActiveSetRowState();
+}
+
+class _ActiveSetRowState extends ConsumerState<_ActiveSetRow> {
+  late TextEditingController _weightController;
+  late TextEditingController _repsController;
+
+  @override
+  void initState() {
+    super.initState();
+    _weightController = TextEditingController(text: widget.set.weight > 0 ? widget.set.weight.toString() : '');
+    _repsController = TextEditingController(text: widget.set.reps > 0 ? widget.set.reps.toString() : '');
+  }
+  
+  @override
+  void didUpdateWidget(covariant _ActiveSetRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.set != widget.set) {
+      if (widget.set.weight > 0 && _weightController.text.isEmpty) {
+        _weightController.text = widget.set.weight.toString();
+      }
+      if (widget.set.reps > 0 && _repsController.text.isEmpty) {
+        _repsController.text = widget.set.reps.toString();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _weightController.dispose();
+    _repsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDone = widget.set.isCompleted;
+    final rowColor = isDone ? Colors.green.withValues(alpha: 0.2) : Colors.transparent;
+
+    return Container(
+      color: rowColor,
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: isDone ? Colors.green : Colors.grey.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                '${widget.set.setNumber}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: isDone ? Colors.white : Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: Text(
+                widget.set.previous,
+                style: const TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 36,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              child: TextField(
+                controller: _weightController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
+                  ),
+                  filled: true,
+                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.1),
+                ),
+                onChanged: (val) {
+                  final w = double.tryParse(val) ?? 0.0;
+                  ref.read(activeWorkoutProvider.notifier).updateSet(
+                    widget.exerciseIndex,
+                    widget.setIndex,
+                    weight: w,
+                    isCompleted: isDone ? false : null,
+                  );
+                },
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 36,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              child: TextField(
+                controller: _repsController,
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.center,
+                decoration: InputDecoration(
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
+                  ),
+                  filled: true,
+                  fillColor: isDone ? Colors.transparent : Colors.grey.withValues(alpha: 0.1),
+                ),
+                onChanged: (val) {
+                  final r = int.tryParse(val) ?? 0;
+                  ref.read(activeWorkoutProvider.notifier).updateSet(
+                    widget.exerciseIndex,
+                    widget.setIndex,
+                    reps: r,
+                    isCompleted: isDone ? false : null,
+                  );
+                },
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 40,
+            child: IconButton(
+              icon: Icon(
+                Icons.check,
+                color: isDone ? Colors.green : Colors.grey.withValues(alpha: 0.4),
+              ),
+              onPressed: () {
+                ref.read(activeWorkoutProvider.notifier).updateSet(
+                  widget.exerciseIndex,
+                  widget.setIndex,
+                  isCompleted: !isDone,
                 );
               },
             ),

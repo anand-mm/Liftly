@@ -29,3 +29,8 @@ final dashboardStatsProvider = Provider<AsyncValue<DashboardStats>>((ref) {
     );
   });
 });
+
+final suggestedRoutineProvider = FutureProvider<WorkoutWithDetails?>((ref) async {
+  final repo = ref.watch(workoutRepositoryProvider);
+  return repo.getWorkoutFromDaysAgo(7);
+});

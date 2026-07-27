@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/drift.dart' as drift;
 import '../data/exercise_repository.dart';
-import '../../../core/database/database.dart';
 import 'exercise_details_screen.dart';
+import 'add_exercise_screen.dart';
+import '../../../core/database/database.dart';
 
 class ExercisesScreen extends ConsumerWidget {
   const ExercisesScreen({super.key});
@@ -15,38 +17,48 @@ class ExercisesScreen extends ConsumerWidget {
       body: CustomScrollView(
         slivers: [
           SliverAppBar.large(
-            title: const Text('Exercises', style: TextStyle(fontWeight: FontWeight.bold)),
+            title: const Text('Muscle Groups', style: TextStyle(fontWeight: FontWeight.bold)),
             floating: true,
             pinned: true,
             actions: [
               IconButton(
                 icon: const Icon(Icons.add),
-                onPressed: () => _showAddExerciseDialog(context, ref),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AddExerciseScreen(),
+                    ),
+                  );
+                },
               ),
             ],
           ),
           exercisesAsyncValue.when(
             data: (exercises) {
-              if (exercises.isEmpty) {
-                return const SliverFillRemaining(
-                  child: Center(child: Text('No exercises found.')),
-                );
+              final musclesSet = {'Chest', 'Back', 'Legs', 'Shoulders'};
+              for (var exercise in exercises) {
+                final category = (exercise.category != null && exercise.category!.isNotEmpty) ? exercise.category! : exercise.targetMuscle;
+                musclesSet.add(category);
               }
+              final muscles = musclesSet.toList();
+
               return SliverPadding(
                 padding: const EdgeInsets.all(16.0),
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    childAspectRatio: 0.8,
+                    childAspectRatio: 1.0,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final exercise = exercises[index];
-                      return _ExerciseCard(exercise: exercise);
+                      final muscle = muscles[index];
+                      final count = exercises.where((e) => ((e.category != null && e.category!.isNotEmpty) ? e.category : e.targetMuscle) == muscle).length;
+                      return _MuscleCard(muscle: muscle, exerciseCount: count);
                     },
-                    childCount: exercises.length,
+                    childCount: muscles.length,
                   ),
                 ),
               );
@@ -62,58 +74,160 @@ class ExercisesScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  void _showAddExerciseDialog(BuildContext context, WidgetRef ref) {
-    final nameController = TextEditingController();
-    final muscleController = TextEditingController();
-    final equipmentController = TextEditingController();
+class MuscleExercisesScreen extends ConsumerWidget {
+  final String muscle;
+  const MuscleExercisesScreen({super.key, required this.muscle});
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Add Custom Exercise'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Exercise Name'),
-              ),
-              TextField(
-                controller: muscleController,
-                decoration: const InputDecoration(labelText: 'Target Muscle (e.g. Chest)'),
-              ),
-              TextField(
-                controller: equipmentController,
-                decoration: const InputDecoration(labelText: 'Equipment (e.g. Barbell, Dumbbell)'),
-              ),
-            ],
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exercisesAsyncValue = ref.watch(exercisesProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('$muscle Exercises'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AddExerciseScreen(initialMuscle: muscle),
+                ),
+              );
+            },
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+        ],
+      ),
+      body: exercisesAsyncValue.when(
+        data: (exercises) {
+          final muscleExercises = exercises.where((e) => ((e.category != null && e.category!.isNotEmpty) ? e.category : e.targetMuscle) == muscle).toList();
+          
+          if (muscleExercises.isEmpty) {
+             return Center(
+               child: Column(
+                 mainAxisSize: MainAxisSize.min,
+                 children: [
+                   Text('No $muscle exercises found.', style: Theme.of(context).textTheme.titleMedium),
+                   const SizedBox(height: 16),
+                   ElevatedButton.icon(
+                     onPressed: () {
+                       Navigator.push(
+                         context,
+                         MaterialPageRoute(
+                           builder: (context) => AddExerciseScreen(initialMuscle: muscle),
+                         ),
+                       );
+                     },
+                     icon: const Icon(Icons.add),
+                     label: const Text('Add Exercise'),
+                   ),
+                 ],
+               ),
+             );
+          }
+          
+          return GridView.builder(
+            padding: const EdgeInsets.all(16.0),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 0.8,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
             ),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameController.text.isNotEmpty && muscleController.text.isNotEmpty) {
-                  final repo = ref.read(exerciseRepositoryProvider);
-                  await repo.addExercise(ExercisesCompanion.insert(
-                    name: nameController.text.trim(),
-                    targetMuscle: muscleController.text.trim(),
-                    equipment: equipmentController.text.isNotEmpty ? equipmentController.text.trim() : 'Bodyweight',
-                    difficulty: 'Beginner',
-                    instructions: 'User added exercise.',
-                  ));
-                  if (context.mounted) Navigator.pop(context);
-                }
-              },
-              child: const Text('Add'),
+            itemCount: muscleExercises.length,
+            itemBuilder: (context, index) {
+              return _ExerciseCard(exercise: muscleExercises[index]);
+            },
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => Center(child: Text('Error: $error')),
+      ),
+    );
+  }
+}
+
+class _MuscleCard extends StatelessWidget {
+  final String muscle;
+  final int exerciseCount;
+
+  const _MuscleCard({required this.muscle, required this.exerciseCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => MuscleExercisesScreen(muscle: muscle),
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
-        );
-      }
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Theme.of(context).colorScheme.primary,
+                    Theme.of(context).colorScheme.tertiary,
+                  ],
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    muscle,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 22,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '$exerciseCount Exercises',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

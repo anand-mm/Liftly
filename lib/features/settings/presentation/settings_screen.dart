@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/settings_repository.dart';
+import '../../dashboard/presentation/statistics_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -49,10 +50,20 @@ class SettingsScreen extends ConsumerWidget {
               ref.read(unitProvider.notifier).toggleUnit();
             },
           ),
-          const Divider(),
           const Padding(
             padding: EdgeInsets.all(16.0),
-            child: Text('Data', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+            child: Text('Data & Analytics', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+          ),
+          ListTile(
+            title: const Text('View Analytics'),
+            subtitle: const Text('See your workout statistics and progress'),
+            leading: const Icon(Icons.bar_chart),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const StatisticsScreen()),
+              );
+            },
           ),
           ListTile(
             title: const Text('Export Data'),

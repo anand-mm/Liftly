@@ -102,6 +102,37 @@ class WorkoutRepository {
       ..orderBy([(t) => drift.OrderingTerm.asc(t.setNumber)])
     ).get();
   }
+
+  Future<WorkoutWithDetails?> getWorkoutFromDaysAgo(int days) async {
+    final now = DateTime.now();
+    final targetDate = DateTime(now.year, now.month, now.day - days);
+    final nextDate = targetDate.add(const Duration(days: 1));
+
+    final workoutQuery = _db.select(_db.workouts)
+      ..where((t) => t.date.isBiggerOrEqualValue(targetDate) & t.date.isSmallerThanValue(nextDate))
+      ..orderBy([(t) => drift.OrderingTerm.desc(t.date)])
+      ..limit(1);
+
+    final workout = await workoutQuery.getSingleOrNull();
+    if (workout == null) return null;
+
+    final setsQuery = _db.select(_db.workoutSets).join([
+      drift.innerJoin(
+        _db.exercises,
+        _db.exercises.id.equalsExp(_db.workoutSets.exerciseId),
+      ),
+    ])..where(_db.workoutSets.workoutId.equals(workout.id));
+
+    final rows = await setsQuery.get();
+    final sets = rows.map((row) {
+      return WorkoutSetWithExercise(
+        row.readTable(_db.workoutSets),
+        row.readTable(_db.exercises),
+      );
+    }).toList();
+
+    return WorkoutWithDetails(workout, sets);
+  }
 }
 
 
